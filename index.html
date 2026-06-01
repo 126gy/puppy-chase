@@ -51,7 +51,7 @@
       <video id="video" autoplay playsinline muted></video>
       <canvas id="mainCanvas"></canvas>
       <canvas id="fxCanvas"></canvas>
-      <img id="puppySprite" src="gif/happy-humming.gif" alt="小狗">
+      <img id="puppySprite" src="gif/my-character.gif" alt="角色">
     </div>
   </div>
 
@@ -93,19 +93,15 @@
       id: 'puppy', displayName: '小狗', emoji: '🐶', initialMood: 'sit',
       moodToMode: { sit: 'idleHappy', run: 'chase', sniff: 'closeCurious', excited: 'excited', bored: 'bored', lookAround: 'lookAround', tantrum: 'teased', stopTantrum: 'stopTeased', fallback: 'idleHappy' },
       sprites: {
-        idleHappy: { src: 'gif/happy-humming.gif', size: 160, anchorY: 0.54, naturalFacing: 1 },
-        bored: { src: 'gif/bored.gif', size: 180, anchorY: 0.52, naturalFacing: 1 },
-        lookAround: { src: 'gif/close-up.gif', size: 130, anchorY: 0.52, naturalFacing: 1 },
-        chase: { src: 'gif/happy-run.gif', size: 175, anchorY: 0.56, naturalFacing: -1 },
-        closeCurious: { src: 'gif/happy-humming.gif', size: 160, anchorY: 0.54, naturalFacing: 1 },
-        excited: { variants: [
-          { src: 'gif/happy.gif', size: 230, anchorY: 0.56, naturalFacing: 1, weight: 5 },
-          { src: 'gif/super-happy.gif', size: 170, anchorY: 0.56, naturalFacing: 1, weight: 3 },
-          { src: 'gif/gift-flower.gif', size: 180, anchorY: 0.56, naturalFacing: 1, weight: 2, lineKey: 'excitedWithGift', bubbleKey: 'flowerGift', effect: 'flowerBurst' }
-        ]},
-        teased: { src: 'gif/cry.gif', size: 165, anchorY: 0.56, naturalFacing: 1 },
-        stopTeased: { src: 'gif/stop-tantrum.gif', size: 170, anchorY: 0.56, naturalFacing: 1 },
-        fallback: { src: 'gif/happy-humming.gif', size: 160, anchorY: 0.54, naturalFacing: 1 }
+        idleHappy:    { src: 'gif/my-character.gif', size: 180, anchorY: 0.54, naturalFacing: 1 },
+        bored:        { src: 'gif/my-character.gif', size: 180, anchorY: 0.52, naturalFacing: 1 },
+        lookAround:   { src: 'gif/my-character.gif', size: 180, anchorY: 0.52, naturalFacing: 1 },
+        chase:        { src: 'gif/my-character.gif', size: 180, anchorY: 0.56, naturalFacing: 1 },
+        closeCurious: { src: 'gif/my-character.gif', size: 180, anchorY: 0.54, naturalFacing: 1 },
+        excited:      { src: 'gif/my-character.gif', size: 180, anchorY: 0.56, naturalFacing: 1 },
+        teased:       { src: 'gif/my-character.gif', size: 180, anchorY: 0.56, naturalFacing: 1 },
+        stopTeased:   { src: 'gif/my-character.gif', size: 180, anchorY: 0.56, naturalFacing: 1 },
+        fallback:     { src: 'gif/my-character.gif', size: 180, anchorY: 0.54, naturalFacing: 1 }
       },
       labels: { chase: '🏃 全速追指尖！', closeCurious: '👃 嗅嗅看看', excited: '✨ 开心到转圈！', teased: '🥺 被你逗急啦', idleHappy: '🎵 开心哼歌等你', bored: '🐶 等到有点无聊啦', lookAround: '👀 东张西望', fallback: '🐶' },
       moodLines: {
