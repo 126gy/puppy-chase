@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>🐶 小狗追指尖</title>
+  <meta name="description" content="摄像头识别手势，小狗追着你的指尖跑">
+  <meta name="theme-color" content="#0f0a14">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="小狗追指尖">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="apple-touch-icon" href="/icon-192.png">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='80' font-size='80'>🐶</text></svg>">
+  <style>
+    :root { --bg: #0f0a14; --fg: #fff5f0; --accent: #ffb38a; --accent2: #ffd6a5; --muted: #b8a89a; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; background: #000; color: var(--fg); font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif; overflow: hidden; height: 100%; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+    #stage { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: #000; }
+    #wrap { position: relative; width: 100vw; height: 100vh; overflow: hidden; background: #000; display: flex; align-items: center; justify-content: center; }
+    video { position: absolute; max-width: 100%; max-height: 100%; object-fit: contain; transform: scaleX(-1); visibility: hidden; }
+    canvas { position: absolute; max-width: 100%; max-height: 100%; width: auto; height: auto; display: block; }
+    #fxCanvas { pointer-events: none; }
+    #puppySprite { position: absolute; left: 50%; top: 75%; width: 13%; height: auto; z-index: 3; pointer-events: none; user-select: none; image-rendering: auto; --puppy-anchor-y: -55%; --puppy-facing: 1; transform: translate(-50%, var(--puppy-anchor-y)) scaleX(var(--puppy-facing)); transform-origin: 50% 55%; will-change: left, top, width, transform; }
+    .hud { position: fixed; top: max(12px, env(safe-area-inset-top)); left: 12px; z-index: 10; display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
+    .badge { background: rgba(20, 12, 24, 0.7); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1px solid rgba(255,179,138,0.18); padding: 6px 12px; border-radius: 999px; font-size: 12px; letter-spacing: 0.3px; display: inline-flex; align-items: center; gap: 6px; width: fit-content; }
+    .badge .dot { width: 7px; height: 7px; border-radius: 50%; background: #ffb84d; box-shadow: 0 0 8px #ffb84d; flex-shrink: 0; }
+    .badge.ok .dot { background: #ffd6a5; box-shadow: 0 0 8px #ffd6a5; }
+    #infoBtn { position: fixed; top: max(12px, env(safe-area-inset-top)); right: 12px; z-index: 10; width: 36px; height: 36px; border-radius: 50%; border: 1px solid rgba(255,179,138,0.3); background: rgba(20, 12, 24, 0.7); color: var(--accent); font-size: 18px; cursor: pointer; display: flex; align-items: center; justify-content: center; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+    #infoTip { position: fixed; top: max(56px, calc(env(safe-area-inset-top) + 44px)); right: 12px; z-index: 10; background: rgba(20, 12, 24, 0.85); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid rgba(255,179,138,0.25); border-radius: 14px; padding: 14px 16px; font-size: 13px; line-height: 1.7; color: #ead7c8; width: 220px; display: none; pointer-events: auto; }
+    #infoTip.show { display: block; }
+    #infoTip b { color: #fff; }
+    #moodTag { position: fixed; bottom: max(24px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); z-index: 10; background: rgba(255, 179, 138, 0.18); border: 1px solid rgba(255, 179, 138, 0.5); color: #ffe6d2; padding: 10px 24px; border-radius: 999px; font-size: 18px; letter-spacing: 1px; pointer-events: none; opacity: 0; transition: opacity 0.25s ease; white-space: nowrap; }
+    #moodTag.show { opacity: 1; }
+    #loading { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 14px; background: radial-gradient(circle at 50% 40%, #2a1f2e 0%, #0a0610 70%); transition: opacity 0.5s ease; }
+    #loading.hide { opacity: 0; pointer-events: none; }
+    .loader-card { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 24px 32px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 18px; backdrop-filter: blur(10px); box-shadow: 0 8px 40px rgba(0,0,0,0.4); }
+    .magic-emoji { font-size: 44px; animation: wiggle 1.2s ease-in-out infinite; filter: drop-shadow(0 0 10px rgba(255,179,138,0.6)); }
+    @keyframes wiggle { 0%, 100% { transform: rotate(-8deg) scale(1); } 50% { transform: rotate(10deg) scale(1.06); } }
+    .loader-title { font-size: 15px; font-weight: 600; color: #fff; letter-spacing: 0.5px; }
+    .loader-step { font-size: 12px; color: var(--muted); text-align: center; min-height: 16px; }
+    .progress-track { width: 220px; height: 5px; background: rgba(255,255,255,0.08); border-radius: 999px; overflow: hidden; }
+    .progress-bar { height: 100%; width: 0%; background: linear-gradient(90deg, var(--accent), var(--accent2)); border-radius: 999px; box-shadow: 0 0 10px rgba(255,179,138,0.6); transition: width 0.4s ease; }
+    .loader-tip { font-size: 11px; color: rgba(255,255,255,0.4); }
+    @media (min-width: 768px) { #puppySprite { width: 10%; } .badge { font-size: 13px; padding: 8px 14px; } #moodTag { font-size: 22px; } }
+  </style>
+</head>
+<body>
+  <div id="stage">
+    <div id="wrap">
+      <video id="video" autoplay playsinline muted></video>
+      <canvas id="mainCanvas"></canvas>
+      <canvas id="fxCanvas"></canvas>
+      <img id="puppySprite" src="gif/happy-humming.gif" alt="小狗">
+    </div>
+  </div>
+
+  <div class="hud">
+    <div class="badge" id="statusBadge"><span class="dot"></span><span id="statusText">初始化中…</span></div>
+    <div class="badge" id="moodBadge"><span class="dot"></span><span id="moodText">🐶 小狗在等你</span></div>
+  </div>
+
+  <button id="infoBtn" type="button" aria-label="玩法说明">?</button>
+  <div id="infoTip">
+    <b>☝️ 伸出食指</b> 让小狗看到你<br>
+    <b>🏃 移动指尖</b> 小狗追着跑<br>
+    <b>👃 停下来</b> 小狗凑近闻<br>
+    <b>✨ 靠太近</b> 兴奋打转<br>
+    <b>🐶 手离开</b> 坐下等你<br>
+    <span style="color:var(--muted);font-size:11px;">保持 0.5–1.5m，光线充足效果最佳</span>
+  </div>
+
+  <div id="moodTag"></div>
+
+  <div id="loading">
+    <div class="loader-card">
+      <div class="magic-emoji">🐶</div>
+      <div class="loader-title">小狗正在赶来…</div>
+      <div class="loader-step" id="loaderStep">连接 AI 模型中…</div>
+      <div class="progress-track"><div class="progress-bar" id="loaderBar"></div></div>
+      <div class="loader-tip">首次加载需下载约 13MB 模型，稍等几秒 ✨</div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils@0.3.1675466862/camera_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.js" crossorigin="anonymous"></script>
+
+  <script>
+    'use strict';
+
+    // ====== 小狗角色配置 (inline from characters/puppy.js) ======
+    const CHARACTER_PROFILE = {
+      id: 'puppy', displayName: '小狗', emoji: '🐶', initialMood: 'sit',
+      moodToMode: { sit: 'idleHappy', run: 'chase', sniff: 'closeCurious', excited: 'excited', bored: 'bored', lookAround: 'lookAround', tantrum: 'teased', stopTantrum: 'stopTeased', fallback: 'idleHappy' },
+      sprites: {
+        idleHappy: { src: 'gif/happy-humming.gif', size: 160, anchorY: 0.54, naturalFacing: 1 },
+        bored: { src: 'gif/bored.gif', size: 180, anchorY: 0.52, naturalFacing: 1 },
+        lookAround: { src: 'gif/close-up.gif', size: 130, anchorY: 0.52, naturalFacing: 1 },
+        chase: { src: 'gif/happy-run.gif', size: 175, anchorY: 0.56, naturalFacing: -1 },
+        closeCurious: { src: 'gif/happy-humming.gif', size: 160, anchorY: 0.54, naturalFacing: 1 },
+        excited: { variants: [
+          { src: 'gif/happy.gif', size: 230, anchorY: 0.56, naturalFacing: 1, weight: 5 },
+          { src: 'gif/super-happy.gif', size: 170, anchorY: 0.56, naturalFacing: 1, weight: 3 },
+          { src: 'gif/gift-flower.gif', size: 180, anchorY: 0.56, naturalFacing: 1, weight: 2, lineKey: 'excitedWithGift', bubbleKey: 'flowerGift', effect: 'flowerBurst' }
+        ]},
+        teased: { src: 'gif/cry.gif', size: 165, anchorY: 0.56, naturalFacing: 1 },
+        stopTeased: { src: 'gif/stop-tantrum.gif', size: 170, anchorY: 0.56, naturalFacing: 1 },
+        fallback: { src: 'gif/happy-humming.gif', size: 160, anchorY: 0.54, naturalFacing: 1 }
+      },
+      labels: { chase: '🏃 全速追指尖！', closeCurious: '👃 嗅嗅看看', excited: '✨ 开心到转圈！', teased: '🥺 被你逗急啦', idleHappy: '🎵 开心哼歌等你', bored: '🐶 等到有点无聊啦', lookAround: '👀 东张西望', fallback: '🐶' },
+      moodLines: {
+        chase: ['🏃 我来啦！', '🏃 马上追到你啦！', '🐾 等等我呀！'],
+        closeCurious: ['👃 靠近一点闻闻你~', '👃 是熟悉的主人味道！', '🐶 我确认一下，是你！'],
+        excited: ['✨ 见到你太开心啦！', '😆 开心到冒泡泡！'],
+        excitedWithGift: ['🌸 送你花花！'],
+        teased: ['我都跑过来了，你怎么又跑啦！', '刚要贴贴，你又溜走啦！', '不许逗完小狗就跑！'],
+        idleHappy: ['🎵 我先哼着歌等你来玩', '🎵 今天也想和你玩', '🐶 我乖乖在这里等你'],
+        bored: ['🐶 等你好久啦，有点无聊了', '😴 主人怎么还不来呀', '🐾 我都快等困啦'],
+        lookAround: ['👀 主人去哪儿啦？', '👀 咦，人呢？', '🐶 我找找你在哪里']
+      },
+      bubbles: {
+        excitedIdle: ['汪!', '开心!', '贴贴!'], closeCuriousIdle: ['?', '闻闻~', '是你呀'],
+        idleHappy: ['哼哼~', '等你哦', '来玩嘛'], bored: ['等你好久啦...', '主人呢?', '有点无聊啦'],
+        flowerGift: ['送你小花!', '花花给你!', '最喜欢你啦!'], orbit: ['绕一圈!', '转给你看!', '开心转圈圈!'],
+        catchUp: ['等等我!', '别跑太快啦!', '我追我追!'], lost: ['主人去哪啦?', '我在这里等你哦', '回来陪我玩嘛'],
+        teased: ['我都跑过来了，你怎么又跑啦！', '刚要贴贴，你又溜走啦！', '不许逗完小狗就跑！']
+      }
+    };
+
+    // ====== DOM refs ======
+    const video = document.getElementById('video');
+    const mainCanvas = document.getElementById('mainCanvas');
+    const fxCanvas = document.getElementById('fxCanvas');
+    const puppySpriteEl = document.getElementById('puppySprite');
+    const mctx = mainCanvas.getContext('2d');
+    const fctx = fxCanvas.getContext('2d');
+    const statusText = document.getElementById('statusText');
+    const statusBadge = document.getElementById('statusBadge');
+    const moodText = document.getElementById('moodText');
+    const moodBadge = document.getElementById('moodBadge');
+    const moodTag = document.getElementById('moodTag');
+    const loading = document.getElementById('loading');
+    const loaderStep = document.getElementById('loaderStep');
+    const loaderBar = document.getElementById('loaderBar');
+    const infoBtn = document.getElementById('infoBtn');
+    const infoTip = document.getElementById('infoTip');
+
+    infoBtn.addEventListener('click', (e) => { e.stopPropagation(); infoTip.classList.toggle('show'); });
+    document.addEventListener('click', (e) => { if (!infoTip.contains(e.target) && e.target !== infoBtn) infoTip.classList.remove('show'); });
+
+    // ====== State ======
+    const state = {
+      width: 640, height: 480, fingerTip: null, lastFingerTip: null,
+      fingerVel: { x: 0, y: 0 }, fingerActive: false, lastSeenTime: 0, targetLostAt: 0,
+      particles: [], bubbles: [], lastMood: '', playEvent: null,
+      spriteVariants: {}, nextRandomEventAt: 0, randomEventCooldownUntil: 0,
+      fingerFresh: false, closeInteractionStartedAt: 0, lastCloseInteractionAt: 0,
+      tantrumCooldownUntil: 0, previousTargetDistance: null
+    };
+
+    const puppy = {
+      x: 0, y: 0, vx: 0, vy: 0, heading: 0, facing: 1, speed: 0,
+      bounce: 0, tailWag: 0, earWag: 0, blink: 0, blinkTimer: 0,
+      mood: CHARACTER_PROFILE.initialMood || 'sit', moodTimer: 0,
+      targetDistanceAvg: 999, fingerSpeedAvg: 0,
+      sniffPhase: 0, excitedPhase: 0, sitPose: 0, scale: 1
+    };
+
+    // ====== Helpers ======
+    const flipX = (x) => 1 - x;
+    const lmToPx = (lm) => ({ x: flipX(lm.x) * state.width, y: lm.y * state.height });
+    const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const clamp = (v, mn, mx) => Math.max(mn, Math.min(mx, v));
+    const pick = (items) => items[Math.floor(Math.random() * items.length)];
+
+    function interactionModeForMood(mood) { return CHARACTER_PROFILE.moodToMode?.[mood] || mood || 'fallback'; }
+    function characterBubble(key, fallback) { return pick((CHARACTER_PROFILE.bubbles?.[key]) || fallback || ['...']); }
+
+    function isPointing(lm) {
+      const wrist = lm[0], tip = lm[8], pip = lm[6], mcp = lm[5];
+      const indexReach = dist(tip, wrist), pipReach = dist(pip, wrist);
+      const tipFromMcp = dist(tip, mcp), pipFromMcp = dist(pip, mcp);
+      return indexReach > pipReach * 0.92 || tipFromMcp > pipFromMcp * 1.05;
+    }
+
+    function setLoader(percent, text) {
+      if (loaderBar) loaderBar.style.width = Math.max(0, Math.min(100, percent)) + '%';
+      if (text && loaderStep) loaderStep.textContent = text;
+    }
+
+    function resize() {
+      mainCanvas.width = state.width;
+      mainCanvas.height = state.height;
+      fxCanvas.width = state.width;
+      fxCanvas.height = state.height;
+    }
+
+    // ====== Sprite management ======
+    const CHARACTER_SPRITE_CONFIG = CHARACTER_PROFILE.sprites || {};
+    const characterSprites = Object.fromEntries(
+      Object.entries(CHARACTER_SPRITE_CONFIG).map(([mode, cfg]) => {
+        if (cfg.variants) {
+          return [mode, { ...cfg, variants: cfg.variants.map(v => { const img = new Image(); img.src = v.src; if (v.fallbackSrc) img.onerror = () => { img.onerror = null; img.src = v.fallbackSrc; }; return { ...v, img }; }) }];
+        }
+        const img = new Image(); img.src = cfg.src;
+        if (cfg.fallbackSrc) img.onerror = () => { img.onerror = null; img.src = cfg.fallbackSrc; };
+        return [mode, { ...cfg, img }];
+      })
+    );
+
+    function chooseSpriteVariant(mood) {
+      const mode = interactionModeForMood(mood);
+      const sprite = characterSprites[mode];
+      if (!sprite?.variants) return;
+      const totalWeight = sprite.variants.reduce((s, v) => s + (v.weight ?? 1), 0);
+      let cursor = Math.random() * totalWeight;
+      state.spriteVariants[mode] = sprite.variants.findIndex(v => { cursor -= v.weight ?? 1; return cursor <= 0; });
+      if (state.spriteVariants[mode] < 0) state.spriteVariants[mode] = 0;
+    }
+
+    function forceSpriteVariant(mode, predicate) {
+      const sprite = characterSprites[mode];
+      if (!sprite?.variants) return false;
+      const idx = sprite.variants.findIndex(predicate);
+      if (idx < 0) return false;
+      state.spriteVariants[mode] = idx;
+      return true;
+    }
+
+    function playVariantEffects(variant, anchor) {
+      if (!variant) return;
+      if (variant.effect === 'flowerBurst') spawnFlowerBurst(anchor.x, anchor.y);
+      if (variant.bubbleKey) spawnBubble(puppy.x + puppy.facing * 36, puppy.y - 58, characterBubble(variant.bubbleKey, ['...']));
+    }
+
+    function selectedSpriteVariant(moodOrMode) {
+      const mode = CHARACTER_SPRITE_CONFIG[moodOrMode] ? moodOrMode : interactionModeForMood(moodOrMode);
+      const sprite = characterSprites[mode];
+      if (!sprite?.variants) return null;
+      return sprite.variants[state.spriteVariants[mode] ?? 0] || sprite.variants[0];
+    }
+
+    function currentPuppySprite() {
+      if (state.playEvent?.type === 'tantrum') return characterSprites[interactionModeForMood('tantrum')] || characterSprites.fallback;
+      if (state.playEvent?.type === 'stopTantrum') return characterSprites[interactionModeForMood('stopTantrum')] || characterSprites.fallback;
+      const mode = interactionModeForMood(puppy.mood);
+      const sprite = characterSprites[mode] || characterSprites.fallback;
+      if (sprite.variants) return selectedSpriteVariant(mode);
+      return sprite;
+    }
+
+    const PUPPY_SCREEN_OFFSET_Y = -40;
+
+    // ====== MediaPipe ======
+    const hands = new Hands({
+      locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/${file}`
+    });
+    hands.setOptions({ maxNumHands: 2, modelComplexity: 1, minDetectionConfidence: 0.4, minTrackingConfidence: 0.25 });
+    hands.onResults(onResults);
+
+    function onResults(results) {
+      if (!results.image) return;
+      if (results.image.width && results.image.width !== state.width) {
+        state.width = results.image.width;
+        state.height = results.image.height;
+        resize();
+        if (puppy.x === 0 && puppy.y === 0) { puppy.x = state.width * 0.5; puppy.y = state.height * 0.7; }
+      }
+      if (puppy.x === 0 && puppy.y === 0) { puppy.x = state.width * 0.5; puppy.y = state.height * 0.7; }
+
+      let tip = null;
+      const allHands = results.multiHandLandmarks || [];
+      if (allHands.length > 0) {
+        const lm = allHands[0];
+        tip = lmToPx(lm[8]);
+      }
+
+      const pointing = tip ? isPointing(allHands[0]) : false;
+
+      if (pointing && tip) {
+        state.fingerFresh = true;
+        if (state.fingerTip) { state.fingerVel.x = tip.x - state.fingerTip.x; state.fingerVel.y = tip.y - state.fingerTip.y; }
+        else { state.fingerVel.x = 0; state.fingerVel.y = 0; }
+        state.lastFingerTip = state.fingerTip;
+        state.fingerTip = tip;
+        state.fingerActive = true;
+        state.lastSeenTime = performance.now();
+      } else {
+        state.fingerFresh = false;
+        if (performance.now() - state.lastSeenTime > 150) { state.fingerActive = false; state.fingerTip = null; state.fingerVel.x = 0; state.fingerVel.y = 0; }
+      }
+
+      drawBackdrop(results.image);
+      updatePuppy();
+      drawPuppy();
+      drawFingerMark();
+      updateAndDrawParticles();
+      updateAndDrawBubbles();
+    }
+
+    function drawBackdrop(image) {
+      const w = state.width, h = state.height;
+      mctx.save();
+      mctx.translate(w, 0);
+      mctx.scale(-1, 1);
+      mctx.filter = 'none';
+      mctx.drawImage(image, 0, 0, w, h);
+      mctx.restore();
+    }
+
+    function drawFingerMark() {
+      if (!state.fingerActive || !state.fingerTip) return;
+      const t = performance.now() / 1000;
+      const x = state.fingerTip.x, y = state.fingerTip.y;
+      mctx.save();
+      for (let i = 0; i < 3; i++) {
+        const phase = (t * 1.4 + i * 0.33) % 1;
+        const r = 10 + phase * 30;
+        mctx.beginPath(); mctx.arc(x, y, r, 0, Math.PI * 2);
+        mctx.strokeStyle = `rgba(255, 200, 160, ${0.35 * (1 - phase)})`; mctx.lineWidth = 2; mctx.stroke();
+      }
+      mctx.fillStyle = '#fff'; mctx.shadowColor = '#ffb38a'; mctx.shadowBlur = 16;
+      mctx.beginPath(); mctx.arc(x, y, 5, 0, Math.PI * 2); mctx.fill();
+      mctx.restore();
+    }
+
+    // ====== Puppy state machine & physics ======
+    function updatePuppy() {
+      const now = performance.now();
+      const dt = 1 / 60;
+
+      let target = null, fingerSpeed = 0;
+      if (state.fingerActive && state.fingerTip) { target = state.fingerTip; fingerSpeed = Math.hypot(state.fingerVel.x, state.fingerVel.y); state.targetLostAt = 0; }
+      else if (!state.targetLostAt) state.targetLostAt = now;
+
+      let dx = 0, dy = 0, d = 0;
+      if (target) {
+        const offsetY = 36;
+        dx = target.x - puppy.x; dy = (target.y + offsetY) - puppy.y; d = Math.hypot(dx, dy);
+      }
+
+      if (target) { puppy.targetDistanceAvg = lerp(puppy.targetDistanceAvg, d, 0.18); puppy.fingerSpeedAvg = lerp(puppy.fingerSpeedAvg, fingerSpeed, 0.2); }
+      else { puppy.targetDistanceAvg = lerp(puppy.targetDistanceAvg, 999, 0.08); puppy.fingerSpeedAvg = lerp(puppy.fingerSpeedAvg, 0, 0.15); }
+
+      const tantrumTriggered = updateTeaseTantrum(now, target, d, fingerSpeed);
+      if (target) state.previousTargetDistance = d; else state.previousTargetDistance = null;
+      if (!tantrumTriggered) updateRandomEvents(now, target, d, fingerSpeed);
+
+      let nextMood = puppy.mood;
+      if (!target) {
+        const lostSeconds = (now - state.targetLostAt) / 1000;
+        if (lostSeconds >= 3) { if (puppy.mood !== 'bored') nextMood = 'bored'; }
+        else if (['tantrum', 'run', 'excited', 'sniff'].includes(puppy.mood)) nextMood = 'bored';
+      } else {
+        const stableD = puppy.targetDistanceAvg, stableFingerSpeed = puppy.fingerSpeedAvg;
+        if (stableD < (puppy.mood === 'excited' ? 60 : 42)) nextMood = 'excited';
+        else if (stableD < (puppy.mood === 'sniff' ? 130 : 108) && stableFingerSpeed < 7) nextMood = 'sniff';
+        else nextMood = 'run';
+      }
+      if (state.playEvent?.type === 'tantrum') nextMood = puppy.mood;
+      if (nextMood !== puppy.mood && !canSwitchMood(nextMood, !!target)) nextMood = puppy.mood;
+
+      if (nextMood !== puppy.mood) { puppy.mood = nextMood; puppy.moodTimer = 0; chooseSpriteVariant(nextMood); showMood(nextMood); }
+      else puppy.moodTimer += dt;
+
+      const isCloseAndHappy = target && (puppy.mood === 'sniff' || puppy.mood === 'excited');
+      if (isCloseAndHappy) { if (!state.closeInteractionStartedAt) state.closeInteractionStartedAt = now; if (now - state.closeInteractionStartedAt >= 500) state.lastCloseInteractionAt = now; }
+      else if (target) state.closeInteractionStartedAt = 0;
+
+      moodBadge.classList.add('ok');
+      const visibleMood = state.playEvent?.type === 'tantrum' ? 'tantrum' : puppy.mood;
+      moodText.textContent = moodLabel(visibleMood);
+
+      let desiredSpeed = 0, accel = 0.9, damp = 0.86;
+
+      if (target) {
+        const angTo = Math.atan2(dy, dx);
+        let da = angTo - puppy.heading;
+        while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2;
+        puppy.heading += da * 0.18;
+
+        const isCloseInteraction = puppy.mood === 'sniff' || puppy.mood === 'excited' || state.playEvent?.type === 'orbit';
+        if (!isCloseInteraction || state.playEvent?.type === 'tantrum') puppy.facing = Math.cos(puppy.heading) >= 0 ? 1 : -1;
+
+        if (state.playEvent?.type === 'orbit') {
+          puppy.excitedPhase += dt * 5.2;
+          const r = 52, orbitX = target.x + Math.cos(puppy.excitedPhase) * r, orbitY = target.y + 36 + Math.sin(puppy.excitedPhase) * r * 0.58;
+          puppy.vx += (orbitX - puppy.x) * 0.055; puppy.vy += (orbitY - puppy.y) * 0.055;
+          puppy.heading = Math.atan2(orbitY - puppy.y, orbitX - puppy.x); damp = 0.82; desiredSpeed = -1;
+        } else if (state.playEvent?.type === 'tantrum' || state.playEvent?.type === 'stopTantrum') { damp = 0.78; desiredSpeed = -1; }
+        else if (puppy.mood === 'run') {
+          const chaseBoost = Math.max(clamp((puppy.targetDistanceAvg - 90) / 260, 0, 1), clamp(puppy.fingerSpeedAvg / 28, 0, 1));
+          desiredSpeed = 7 + chaseBoost * 11; accel = 0.9 + chaseBoost * 0.9; damp = 0.88 + chaseBoost * 0.05;
+        } else if (puppy.mood === 'sniff') { desiredSpeed = 1.2; accel = 0.5; damp = 0.8; }
+        else if (puppy.mood === 'excited') {
+          puppy.excitedPhase += dt * 6;
+          const r = 40, orbitX = target.x + Math.cos(puppy.excitedPhase) * r, orbitY = target.y + 36 + Math.sin(puppy.excitedPhase) * r * 0.6;
+          puppy.vx += (orbitX - puppy.x) * 0.06; puppy.vy += (orbitY - puppy.y) * 0.06;
+          puppy.heading = Math.atan2(orbitY - puppy.y, orbitX - puppy.x); damp = 0.82; desiredSpeed = -1;
+        }
+
+        if (desiredSpeed > 0) { const ux = dx / (d || 1), uy = dy / (d || 1); puppy.vx += ux * accel; puppy.vy += uy * accel; }
+      } else { damp = 0.9; puppy.heading = Math.sin(now / 700) * 0.5; puppy.facing = Math.cos(puppy.heading) >= 0 ? 1 : -1; }
+
+      const sp = Math.hypot(puppy.vx, puppy.vy);
+      const maxSpeed = puppy.mood === 'run' ? 16 : (puppy.mood === 'excited' ? 12 : 8);
+      if (sp > maxSpeed) { puppy.vx = puppy.vx / sp * maxSpeed; puppy.vy = puppy.vy / sp * maxSpeed; }
+      puppy.vx *= damp; puppy.vy *= damp;
+      puppy.x += puppy.vx; puppy.y += puppy.vy;
+      puppy.speed = sp;
+
+      const margin = 50;
+      puppy.x = clamp(puppy.x, margin, state.width - margin);
+      puppy.y = clamp(puppy.y, margin, state.height - margin);
+
+      const stepFreq = puppy.mood === 'run' ? 18 : 10;
+      puppy.bounce = puppy.speed > 0.5 ? Math.sin(now / 1000 * stepFreq) : 0;
+
+      let tailFreq = 4;
+      if (puppy.mood === 'excited') tailFreq = 18; else if (puppy.mood === 'run') tailFreq = 14; else if (puppy.mood === 'sit') tailFreq = 5;
+      puppy.tailWag += dt * tailFreq;
+      puppy.earWag += dt * (puppy.speed * 0.6 + 2);
+
+      const targetSit = (puppy.mood === 'bored' || puppy.mood === 'lookAround') ? 1 : 0;
+      puppy.sitPose = lerp(puppy.sitPose, targetSit, 0.08);
+      if (puppy.mood === 'sniff') puppy.sniffPhase += dt * 8;
+
+      puppy.blinkTimer -= dt;
+      if (puppy.blinkTimer <= 0) { puppy.blink = 1; puppy.blinkTimer = 2 + Math.random() * 2.5; }
+      puppy.blink = Math.max(0, puppy.blink - dt * 8);
+
+      if (puppy.speed > 5 && Math.random() < 0.4) spawnDust(puppy.x - puppy.facing * 16, puppy.y + 24);
+      if (puppy.mood === 'excited' && Math.random() < 0.06) spawnHeart(puppy.x, puppy.y - 26);
+      if (puppy.mood === 'excited' && Math.random() < 0.025) spawnBubble(puppy.x + puppy.facing * 26, puppy.y - 150, characterBubble('excitedIdle', ['开心!']));
+      else if (puppy.mood === 'sniff' && Math.random() < 0.015) spawnBubble(puppy.x + puppy.facing * 26, puppy.y - 150, characterBubble('closeCuriousIdle', ['?']));
+      else if (puppy.mood === 'sit' && Math.random() < 0.005) spawnBubble(puppy.x + puppy.facing * 26, puppy.y - 150, characterBubble('idleHappy', ['等你哦']));
+      else if (puppy.mood === 'bored' && Math.random() < 0.005) spawnBubble(puppy.x + puppy.facing * 26, puppy.y - 150, characterBubble('bored', ['有点无聊啦']));
+    }
+
+    function updateRandomEvents(now, target, distance, fingerSpeed) {
+      if (state.playEvent && now >= state.playEvent.until) { const et = state.playEvent.type; state.playEvent = null; state.randomEventCooldownUntil = now + 2200 + Math.random() * 2200; if (et === 'tantrum' && !state.fingerActive) state.targetLostAt = now - 3500; }
+      if (state.playEvent || now < state.randomEventCooldownUntil) return;
+      if (!state.nextRandomEventAt) state.nextRandomEventAt = now + 1400 + Math.random() * 1800;
+      if (now < state.nextRandomEventAt) return;
+      state.nextRandomEventAt = now + 1200 + Math.random() * 1800;
+
+      if (target) {
+        if (distance < 88 && Math.random() < 0.32) {
+          const switched = forceSpriteVariant('excited', v => v.effect === 'flowerBurst');
+          if (switched) { if (puppy.mood !== 'excited') { puppy.mood = 'excited'; puppy.moodTimer = 0; } playVariantEffects(selectedSpriteVariant('excited'), target); showMood('excited', true); }
+          else { spawnFlowerBurst(target.x, target.y); spawnBubble(puppy.x + puppy.facing * 30, puppy.y - 52, characterBubble('flowerGift', ['送你小花!'])); }
+          state.randomEventCooldownUntil = now + 2600; return;
+        }
+        if (distance < 140 && fingerSpeed < 5 && Math.random() < 0.26) { state.playEvent = { type: 'orbit', until: now + 1800 }; spawnBubble(puppy.x + puppy.facing * 30, puppy.y - 52, characterBubble('orbit', ['绕一圈!'])); return; }
+        if (distance > 140 && Math.random() < 0.22) { spawnBubble(puppy.x + puppy.facing * 30, puppy.y - 160, characterBubble('catchUp', ['等等我!'])); state.randomEventCooldownUntil = now + 1800; return; }
+      } else if (state.targetLostAt && now - state.targetLostAt > 5200 && Math.random() < 0.28) { spawnBubble(puppy.x + puppy.facing * 30, puppy.y - 52, characterBubble('lost', ['你去哪啦?'])); state.randomEventCooldownUntil = now + 3600; }
+    }
+
+    function updateTeaseTantrum(now, target, distance, fingerSpeed) {
+      const wasCloseRecently = state.lastCloseInteractionAt > 0 && now - state.lastCloseInteractionAt < 1800;
+      if (!wasCloseRecently || state.playEvent || now < state.tantrumCooldownUntil) return false;
+      const pd = state.previousTargetDistance;
+      const pulledAway = target && pd !== null && pd < 140 && distance > 170 && (distance - pd > 42 || fingerSpeed > 18);
+      const suddenlyLost = !state.fingerFresh && now - state.lastSeenTime > 800;
+      if (!pulledAway && !suddenlyLost) return false;
+      state.playEvent = { type: 'tantrum', until: now + 1700 };
+      state.closeInteractionStartedAt = 0; state.lastCloseInteractionAt = 0;
+      state.tantrumCooldownUntil = now + 8000 + Math.random() * 4000;
+      state.randomEventCooldownUntil = now + 2600;
+      spawnBubble(puppy.x + puppy.facing * 30, puppy.y - 240, characterBubble('teased', ['你怎么又跑啦!']));
+      showMood('tantrum'); return true;
+    }
+
+    function canSwitchMood(nextMood, hasTarget) {
+      if (!hasTarget || ['sit', 'bored', 'lookAround'].includes(puppy.mood)) return true;
+      const minStay = { run: 0.7, sniff: 0.9, excited: 0.85 };
+      return puppy.moodTimer >= (minStay[puppy.mood] ?? 0.5);
+    }
+
+    function moodLabel(m) { const mode = interactionModeForMood(m); return CHARACTER_PROFILE.labels?.[mode] || CHARACTER_PROFILE.labels?.fallback || '🐶'; }
+
+    function showMood(m, force) {
+      if (!force && m === state.lastMood) return;
+      state.lastMood = m;
+      const mode = interactionModeForMood(m);
+      const selectedSprite = selectedSpriteVariant(mode);
+      const linesKey = selectedSprite?.lineKey || mode;
+      const lines = CHARACTER_PROFILE.moodLines?.[linesKey] || CHARACTER_PROFILE.moodLines?.[mode];
+      const t = Array.isArray(lines) ? pick(lines) : lines;
+      if (!t) return;
+      moodTag.textContent = t; moodTag.classList.add('show');
+      clearTimeout(showMood._t); showMood._t = setTimeout(() => moodTag.classList.remove('show'), 1400);
+    }
+
+    function drawPuppy() {
+      const sprite = currentPuppySprite();
+      const bounceY = Math.abs(puppy.bounce) * -7 * (puppy.mood === 'run' ? 1 : 0.45);
+      const drawH = sprite.size;
+      const aspect = sprite.img.naturalWidth && sprite.img.naturalHeight ? sprite.img.naturalWidth / sprite.img.naturalHeight : 1;
+      const drawW = drawH * aspect;
+      const anchorY = sprite.anchorY ?? 0.55;
+
+      if (puppySpriteEl.dataset.src !== sprite.src) { puppySpriteEl.src = sprite.src; puppySpriteEl.dataset.src = sprite.src; }
+      puppySpriteEl.style.left = `${(puppy.x / state.width) * 100}%`;
+      puppySpriteEl.style.top = `${((puppy.y + bounceY + PUPPY_SCREEN_OFFSET_Y) / state.height) * 100}%`;
+      puppySpriteEl.style.width = `${(drawW / state.width) * 100}%`;
+      puppySpriteEl.style.setProperty('--puppy-anchor-y', `${-anchorY * 100}%`);
+      const nf = sprite.naturalFacing ?? 1;
+      puppySpriteEl.style.setProperty('--puppy-facing', puppy.facing === nf ? '1' : '-1');
+    }
+
+    // ====== Particles ======
+    function spawnDust(x, y) { state.particles.push({ type: 'dust', x, y, vx: (Math.random() - 0.5) * 1.5 - puppy.facing * 0.6, vy: -Math.random() * 1.2 - 0.4, life: 1, size: 3 + Math.random() * 3 }); }
+    function spawnHeart(x, y) { state.particles.push({ type: 'heart', x: x + (Math.random() - 0.5) * 26, y, vx: (Math.random() - 0.5) * 0.8, vy: -1.4 - Math.random() * 0.6, life: 1, size: 7 + Math.random() * 5, rot: (Math.random() - 0.5) * 0.6 }); }
+    function spawnFlowerBurst(x, y) { for (let i = 0; i < 4; i++) state.particles.push({ type: 'flower', x: x + (Math.random() - 0.5) * 40, y: y + (Math.random() - 0.5) * 28, vx: (Math.random() - 0.5) * 1.1, vy: -1.2 - Math.random() * 0.8, life: 1, size: 7 + Math.random() * 4, rot: Math.random() * Math.PI }); }
+
+    function updateAndDrawParticles() {
+      const ctx = mctx;
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const p = state.particles[i];
+        p.x += p.vx; p.y += p.vy; p.vy += 0.04;
+        p.life -= p.type === 'dust' ? 0.025 : 0.012;
+        if (p.life <= 0) { state.particles.splice(i, 1); continue; }
+        ctx.save();
+        if (p.type === 'dust') { ctx.globalAlpha = p.life * 0.55; ctx.fillStyle = '#d8c8b0'; ctx.beginPath(); ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2); ctx.fill(); }
+        else if (p.type === 'heart') { ctx.globalAlpha = p.life; ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.fillStyle = '#ff7aa3'; ctx.shadowColor = '#ff7aa3'; ctx.shadowBlur = 10; drawHeart(ctx, p.size); ctx.fill(); }
+        else if (p.type === 'flower') { ctx.globalAlpha = p.life; ctx.translate(p.x, p.y); ctx.rotate(p.rot); drawFlower(ctx, p.size); }
+        ctx.restore();
+      }
+    }
+
+    function drawHeart(ctx, s) { ctx.beginPath(); ctx.moveTo(0, s * 0.3); ctx.bezierCurveTo(s, -s * 0.6, s * 1.2, s * 0.4, 0, s); ctx.bezierCurveTo(-s * 1.2, s * 0.4, -s, -s * 0.6, 0, s * 0.3); ctx.closePath(); }
+    function drawFlower(ctx, s) { ctx.fillStyle = '#9bdcff'; ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 1.2; for (let i = 0; i < 5; i++) { const a = (Math.PI * 2 * i) / 5; ctx.beginPath(); ctx.ellipse(Math.cos(a) * s * 0.45, Math.sin(a) * s * 0.45, s * 0.34, s * 0.48, a, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); } ctx.fillStyle = '#fff1a8'; ctx.beginPath(); ctx.arc(0, 0, s * 0.28, 0, Math.PI * 2); ctx.fill(); }
+
+    // ====== Bubbles ======
+    function spawnBubble(x, y, text) { state.bubbles.push({ x, y, vy: -0.6, life: 1, text }); }
+    function updateAndDrawBubbles() {
+      const ctx = mctx;
+      for (let i = state.bubbles.length - 1; i >= 0; i--) {
+        const b = state.bubbles[i];
+        b.x += Math.sin(b.life * 5) * 0.3; b.y += b.vy; b.life -= 0.012;
+        if (b.life <= 0) { state.bubbles.splice(i, 1); continue; }
+        ctx.save(); ctx.globalAlpha = Math.min(1, b.life * 1.5);
+        const fs = 20; ctx.font = `bold ${fs}px -apple-system, "PingFang SC", sans-serif`;
+        const w = ctx.measureText(b.text).width + 28, h = 34;
+        ctx.fillStyle = 'rgba(255, 245, 230, 0.9)'; ctx.strokeStyle = 'rgba(255, 179, 138, 0.7)'; ctx.lineWidth = 2.5;
+        roundRect(ctx, b.x - w / 2, b.y - h / 2, w, h, 17); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#5a3a20'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(b.text, b.x, b.y);
+        ctx.restore();
+      }
+    }
+    function roundRect(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r); ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h); ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r); ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.closePath(); }
+
+    // ====== Camera start ======
+    async function start() {
+      try {
+        setLoader(20, '请求摄像头权限…');
+        statusText.textContent = '请求摄像头…';
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'user', width: { ideal: 720 }, height: { ideal: 1280 } },
+          audio: false
+        });
+        video.srcObject = stream;
+        await new Promise(r => { if (video.readyState >= 2) r(); else video.onloadedmetadata = () => r(); });
+        setLoader(45, '下载手部识别模型（约 13MB）…');
+
+        if (typeof hands.initialize === 'function') await hands.initialize();
+        setLoader(80, '模型加载完成，启动中…');
+
+        let firstFrameDone = false;
+        const onceReady = () => { if (firstFrameDone) return; firstFrameDone = true; setLoader(100, '准备完毕，撒欢儿啦！'); setTimeout(() => loading.classList.add('hide'), 300); };
+        hands.onResults((res) => { onceReady(); onResults(res); });
+
+        const camera = new Camera(video, { onFrame: async () => { await hands.send({ image: video }); }, width: 720, height: 1280 });
+        await camera.start();
+        statusText.textContent = '运行中'; statusBadge.classList.add('ok');
+        setTimeout(onceReady, 3000);
+      } catch (e) {
+        setLoader(100, '出错啦：' + (e?.message || e));
+        if (loaderBar) loaderBar.style.background = 'linear-gradient(90deg, #ff4d6d, #ff8c42)';
+        statusText.textContent = '摄像头启动失败';
+        loaderStep.textContent = '⚠️ 请允许摄像头权限后刷新页面';
+        console.error(e);
+      }
+    }
+
+    resize();
+    start();
+
+    // ====== PWA Service Worker ======
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('sw.js').catch(() => {
+          // sw.js not found, likely running directly without the file
+        });
+      });
+    }
+  </script>
+</body>
+</html>
